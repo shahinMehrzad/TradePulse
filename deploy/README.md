@@ -123,6 +123,11 @@ checks that the file is readable and not tiny (`BACKUP_MIN_BYTES`, 100000), and 
 same disk does not survive the disk**: set `BACKUP_RSYNC_TARGET` (`user@host:/path/`, rsync over ssh) or `BACKUP_RCLONE_REMOTE`
 (`remote:bucket/folder`) to copy each one off the server; the copies there are not pruned. A failure is reported to Telegram.
 
+**Other databases on the same server** (a program outside this stack that keeps its database in this Postgres): name them in
+`BACKUP_EXTRA_DATABASES`, separated by spaces. Each is dumped to `extra-<name>-*.dump` with the same checks, encryption, pruning and off-server
+copy, after the stack's own backups, and `watchdog.sh` says when one is missing or old. The dump does not hold roles: before restoring it,
+create the database's role and the empty database again, then `pg_restore -U postgres -d <name>`.
+
 **Encrypt the backups** (`BACKUP_AGE_RECIPIENT`, an [age](https://github.com/FiloSottile/age) public key): a dump holds every account, the
 audit log and everything else in the database, and it is copied to places that are less guarded than this server. With the key set, each file
 is encrypted before it is kept or copied (it then ends in `.age`), the plain dump exists only in memory while the script works, and the keys of

@@ -163,6 +163,25 @@ if [ "$BACKUP_MAX_AGE_DAYS" -gt 0 ]; then
   fi
 fi
 
+# ---- the backups of the other databases named in BACKUP_EXTRA_DATABASES (see backup.sh): each must exist and be recent
+if [ "$BACKUP_MAX_AGE_DAYS" -gt 0 ]; then
+  read -r -a extra <<<"$(setting BACKUP_EXTRA_DATABASES)"
+  for database in ${extra[@]+"${extra[@]}"}; do
+    [[ "$database" =~ ^[a-z][a-z0-9_]{0,39}$ ]] || continue
+    newest_extra="$(ls -1t "$BACKUP_DIR"/extra-"$database"-*.dump "$BACKUP_DIR"/extra-"$database"-*.dump.age 2>/dev/null | head -n 1)"
+    if [ -z "$newest_extra" ]; then
+      record "backup-$database" 1 "no backup of the database $database has been made yet."
+    else
+      age_days=$(( (now - $(stat -c %Y "$newest_extra")) / 86400 ))
+      if [ "$age_days" -gt "$BACKUP_MAX_AGE_DAYS" ]; then
+        record "backup-$database" 1 "the newest backup of the database $database is $age_days days old (the limit is $BACKUP_MAX_AGE_DAYS)."
+      else
+        record "backup-$database" 0 ""
+      fi
+    fi
+  done
+fi
+
 # ---- the Telegram chats of the bots (collector, price watch, security alerts, monitoring)
 # A bot whose chat has gone (a group upgraded to a supergroup gets a new id, the bot was removed or blocked) cannot say so itself, and its
 # program looks healthy. Once an hour each configured bot is asked "may you still post there?" with sendChatAction ("typing..." for a few
