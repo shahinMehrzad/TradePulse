@@ -51,8 +51,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # The names backup.sh makes: <kind>-YYYYMMDD-HHMMSS.<dump|tgz>[.age]. Anything else in the folder is left alone.
-$kinds = @('tradepulse', 'vaultdb', 'api-keys')
-$namePattern = '^(?<kind>tradepulse|vaultdb|api-keys)-\d{8}-\d{6}\.(dump|tgz)(?<age>\.age)?$'
+# 'extra-<name>' is another database of the same server (BACKUP_EXTRA_DATABASES); each name is a kind of its own.
+$namePattern = '^(?<kind>tradepulse|vaultdb|api-keys|extra-[a-z][a-z0-9_]*)-\d{8}-\d{6}\.(dump|tgz)(?<age>\.age)?$'
 
 function Write-Log([string]$Message) {
     $line = '{0:u} {1}' -f (Get-Date), $Message
@@ -62,6 +62,8 @@ function Write-Log([string]$Message) {
 
 function Invoke-Prune {
     $failed = $false
+    $kinds = Get-ChildItem -LiteralPath $Destination -File |
+        ForEach-Object { if ($_.Name -match $namePattern) { $Matches['kind'] } } | Sort-Object -Unique
     foreach ($kind in $kinds) {
         $mine = Get-ChildItem -LiteralPath $Destination -File |
             Where-Object { $_.Name -match $namePattern -and $Matches['kind'] -eq $kind } |
@@ -113,7 +115,7 @@ $sshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'StrictH
 if ($IdentityFile) { $sshOptions += @('-i', $IdentityFile) }
 
 # --- what is on the server ----------------------------------------------------------------------------------------------
-$globs = foreach ($k in $kinds) { if ($AllowPlain) { "$k-*.dump $k-*.tgz $k-*.dump.age $k-*.tgz.age" } else { "$k-*.dump.age $k-*.tgz.age" } }
+$globs = foreach ($k in @('tradepulse', 'vaultdb', 'api-keys', 'extra')) { if ($AllowPlain) { "$k-*.dump $k-*.tgz $k-*.dump.age $k-*.tgz.age" } else { "$k-*.dump.age $k-*.tgz.age" } }
 $remoteCommand = "cd '$RemoteDir' && stat -c '%s %n' -- $($globs -join ' ') 2>/dev/null"
 $listing = & ssh @sshOptions -p $Port $Server $remoteCommand
 $files = @()

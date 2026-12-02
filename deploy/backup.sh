@@ -7,6 +7,8 @@
 #   tradepulse-*.dump   the main database
 #   vaultdb-*.dump      the key vault's own database (the keys in it are encrypted with VAULT_MASTER_KEY, which is in no backup)
 #   api-keys-*.tgz.age  the keys of the API's data protection (they decrypt the authenticator keys in the main database); only with encryption
+#   extra-<name>-*.dump other databases of the same Postgres server, named in BACKUP_EXTRA_DATABASES (separated by spaces): databases that
+#                       belong to programs outside this stack. Their roles are not in the dump.
 #
 # Encryption (recommended): set BACKUP_AGE_RECIPIENT to an age public key (age1...). Every file is then encrypted before it is kept or
 # copied anywhere, with the extra suffix .age, and only the owner of the matching private key (which must NOT be on this server) can read
@@ -28,6 +30,8 @@ VAULT_MIN_BYTES="$(setting VAULT_BACKUP_MIN_BYTES 500)"
 RSYNC_TARGET="$(setting BACKUP_RSYNC_TARGET)"
 RCLONE_REMOTE="$(setting BACKUP_RCLONE_REMOTE)"
 AGE_RECIPIENT="$(setting BACKUP_AGE_RECIPIENT)"
+EXTRA_DATABASES="$(setting BACKUP_EXTRA_DATABASES)"
+EXTRA_MIN_BYTES="$(setting EXTRA_BACKUP_MIN_BYTES 500)"
 TMP_DIR="$(setting BACKUP_TMP_DIR)"
 
 fail() {
@@ -138,6 +142,14 @@ if [ -n "$AGE_RECIPIENT" ]; then
   fi
   enc=""
 fi
+
+# Databases of other programs on the same server. Last, so that one that is missing or broken does not cost the backups of this stack.
+read -r -a extra <<<"$EXTRA_DATABASES"
+for database in ${extra[@]+"${extra[@]}"}; do
+  [[ "$database" =~ ^[a-z][a-z0-9_]{0,39}$ ]] || fail "BACKUP_EXTRA_DATABASES holds a name that is not small letters, digits and _."
+  dump_database postgres postgres "$database" "extra-$database" "$EXTRA_MIN_BYTES"
+  note="$note, $database ($((size / 1024)) KB)"
+done
 
 [ -n "$AGE_RECIPIENT" ] && note="$note; encrypted"
 message="Backup done: $main_name, $((main_size / 1048576)) MB$note; $copied."
