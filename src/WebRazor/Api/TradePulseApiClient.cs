@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace WebRazor.Api;
 
 /// <summary>Typed client for the signed-in admin's calls. <see cref="ApiAuthHandler"/> supplies the token.</summary>
-public sealed class TradePulseApiClient(HttpClient http)
+public sealed partial class TradePulseApiClient(HttpClient http)
 {
     private const string SeriesRoot = "api/admin/configurations";
     private const string NotFoundSeries = "That series does not exist (anymore). Reload the page.";

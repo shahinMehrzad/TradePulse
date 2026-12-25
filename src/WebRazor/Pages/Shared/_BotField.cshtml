@@ -1,0 +1,38 @@
+@model (WebRazor.Api.BotParameterRow Parameter, string? Value)
+@{
+    var (p, value) = Model;
+    var id = "value-" + p.Name;
+}
+
+<label class="form-label" for="@id">@(string.IsNullOrWhiteSpace(p.Title) ? p.Name : p.Title)</label>
+@if (p.Choices is { Count: > 0 } choices)
+{
+    var standard = choices.FirstOrDefault(c => c.Value == p.DefaultValue)?.Label ?? p.DefaultValue;
+    <select id="@id" name="Values[@p.Name]" class="form-select">
+        <option value="">Default (@standard)</option>
+        @foreach (var choice in choices)
+        {
+            <option value="@choice.Value" selected="@(value == choice.Value)">@choice.Label</option>
+        }
+    </select>
+}
+else if (p.Type == "Boolean")
+{
+    <select id="@id" name="Values[@p.Name]" class="form-select">
+        <option value="">Default (@p.DefaultValue?.ToLowerInvariant())</option>
+        <option value="true" selected="@string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)">On</option>
+        <option value="false" selected="@string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)">Off</option>
+    </select>
+}
+else
+{
+    <input type="text" id="@id" name="Values[@p.Name]" value="@value" maxlength="256" class="form-control" placeholder="Default: @p.DefaultValue" />
+}
+<partial name="_BotHelp" model="p" />
+@if (p.MinValue is not null || p.MaxValue is not null)
+{
+    <div class="form-hint">
+        @(p.MinValue is { } min ? "from " + min.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")
+        @(p.MaxValue is { } max ? "up to " + max.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")
+    </div>
+}

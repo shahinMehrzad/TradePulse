@@ -16,6 +16,7 @@ public static class DependencyInjection
     [
         "Application.Commands.Auth", "Application.Commands.Users", "Application.Queries.Collector",
         "Application.Commands.Symbols", "Application.Queries.Symbols",
+        "Application.Commands.Bots", "Application.Queries.Bots",
     ];
 
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)

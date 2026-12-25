@@ -68,6 +68,10 @@ public static class JwtAuthenticationExtensions
                 };
             });
 
+        // Bots sign in with a key, by a scheme of its own that only the bot policy asks for.
+        services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BotKeyAuthenticationHandler>(
+            BotKeyAuthenticationHandler.SchemeName, null);
+
         var adminRole = configuration["AdminConfigurations:Role"];
         if (string.IsNullOrWhiteSpace(adminRole))
             throw new InvalidOperationException("AdminConfigurations:Role must be set; the admin policy has nothing to match without it.");
@@ -76,7 +80,9 @@ public static class JwtAuthenticationExtensions
         // says so ([AllowAnonymous]), and a test pins the list.
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-            .AddPolicy(AdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(adminRole));
+            .AddPolicy(AdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(adminRole))
+            .AddPolicy(BotKeyAuthenticationHandler.Policy, policy => policy
+                .AddAuthenticationSchemes(BotKeyAuthenticationHandler.SchemeName).RequireAuthenticatedUser());
 
         return services;
     }
