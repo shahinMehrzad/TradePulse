@@ -1,6 +1,9 @@
 ﻿using Domain.Entities;
 using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using System.Text.Json;
 
 namespace Infrastructure.Persistence;
 
@@ -29,6 +32,11 @@ public class ConfigDbContext : DbContext
     public DbSet<ShockWatchConfiguration> ShockWatchConfigurations => Set<ShockWatchConfiguration>();
     public DbSet<SignalStrategyConfiguration> SignalStrategyConfigurations => Set<SignalStrategyConfiguration>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+    public DbSet<TradingBot> TradingBots => Set<TradingBot>();
+    public DbSet<BotStrategySettings> BotStrategySettings => Set<BotStrategySettings>();
+    public DbSet<BotUserSettings> BotUserSettings => Set<BotUserSettings>();
+    public DbSet<BotApiKey> BotApiKeys => Set<BotApiKey>();
+    public DbSet<BotStatus> BotStatuses => Set<BotStatus>();
     public DbSet<ConfirmedCandleGap> ConfirmedCandleGaps => Set<ConfirmedCandleGap>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -166,6 +174,74 @@ public class ConfigDbContext : DbContext
             e.HasIndex(x => x.Strategy).IsUnique();
         });
 
+        // The trading programs set up from the panel. What their parameters mean is not known here, so lists and values are stored as JSON.
+        builder.Entity<TradingBot>(e =>
+        {
+            e.ToTable("trading_bots", "config");
+
+            // Time columns are timestamp (no zone), always UTC.
+            e.Property(x => x.CreateDate).HasColumnType("timestamp").HasDefaultValueSql("now() at time zone 'utc'");
+
+            e.Property(x => x.Name).HasMaxLength(TradingBot.MaxNameLength);
+            AsJson(e.Property(x => x.Parameters), () => []);
+            AsJson(e.Property(x => x.PersonalParameters), () => []);
+
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        builder.Entity<BotStrategySettings>(e =>
+        {
+            e.ToTable("bot_strategy_settings", "config");
+            e.Property(x => x.UpdatedAt).HasColumnType("timestamp");
+            e.Property(x => x.Symbol).HasMaxLength(20);
+            AsJson(e.Property(x => x.Values), () => new Dictionary<string, string>());
+
+            e.HasOne<TradingBot>().WithMany().HasForeignKey(x => x.TradingBotId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.TradingBotId, x.Symbol }).IsUnique();
+        });
+
+        builder.Entity<BotUserSettings>(e =>
+        {
+            e.ToTable("bot_user_settings", "config", t =>
+                t.HasCheckConstraint("CK_bot_user_settings_account", "NOT \"IsEnabled\" OR \"AccountNumber\" IS NOT NULL"));
+
+            e.Property(x => x.UpdatedAt).HasColumnType("timestamp");
+            e.Property(x => x.Symbol).HasMaxLength(20);
+            AsJson(e.Property(x => x.Values), () => new Dictionary<string, string>());
+
+            e.HasOne<TradingBot>().WithMany().HasForeignKey(x => x.TradingBotId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol }).IsUnique();
+        });
+
+        // The last report per user, bot and symbol.
+        builder.Entity<BotStatus>(e =>
+        {
+            e.ToTable("bot_statuses", "config");
+            e.Property(x => x.ReportedAt).HasColumnType("timestamp");
+            e.Property(x => x.State).HasConversion<int>();
+            e.Property(x => x.Symbol).HasMaxLength(20);
+            e.Property(x => x.Detail).HasMaxLength(BotStatus.MaxDetailLength);
+            e.Property(x => x.AppliedVersion).HasMaxLength(64);
+            e.Property(x => x.Balance).HasPrecision(18, 2);
+
+            e.HasOne<TradingBot>().WithMany().HasForeignKey(x => x.TradingBotId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol }).IsUnique();
+        });
+
+        builder.Entity<BotApiKey>(e =>
+        {
+            e.ToTable("bot_api_keys", "config");
+
+            // Time columns are timestamp (no zone), always UTC.
+            e.Property(x => x.CreateDate).HasColumnType("timestamp").HasDefaultValueSql("now() at time zone 'utc'");
+            e.Property(x => x.RevokedAt).HasColumnType("timestamp");
+
+            e.Property(x => x.Name).HasMaxLength(BotApiKey.MaxNameLength);
+            e.Property(x => x.KeyHash).HasMaxLength(64);
+
+            e.HasIndex(x => x.KeyHash).IsUnique();
+        });
+
         // Holes in the candle tables that the exchange itself does not have. Written by the collector (insert only), read by the program that
         // makes signals. No foreign keys: it names a candle table, and the row must outlive a series that is removed.
         builder.Entity<ConfirmedCandleGap>(e =>
@@ -199,5 +275,17 @@ public class ConfigDbContext : DbContext
             e.HasIndex(x => x.OccurredAt);
             e.HasIndex(x => new { x.EntityType, x.EntityId });
         });
+    }
+
+    // A list or a dictionary kept in one jsonb column. The comparer compares the JSON, so that a changed entry is saved.
+    private static void AsJson<T>(PropertyBuilder<T> property, Func<T> empty)
+    {
+        property.HasColumnType("jsonb").HasConversion(
+            value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
+            json => JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web) ?? empty(),
+            new ValueComparer<T>(
+                (a, b) => JsonSerializer.Serialize(a, JsonSerializerOptions.Web) == JsonSerializer.Serialize(b, JsonSerializerOptions.Web),
+                value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web).GetHashCode(),
+                value => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, JsonSerializerOptions.Web), JsonSerializerOptions.Web)!));
     }
 }

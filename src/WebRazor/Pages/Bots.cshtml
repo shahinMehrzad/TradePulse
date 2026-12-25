@@ -1,0 +1,132 @@
+@page
+@model BotsModel
+@{
+    ViewData["Title"] = "Bots";
+}
+
+<partial name="_BotMessages" model="Model" />
+
+@if (Model.NewKey is not null)
+{
+    <div class="alert alert-warning" role="alert">
+        <div class="w-100">
+            Copy this key now and put it in the settings of the program that runs the bots. It is not shown again.
+            <input type="text" class="form-control mt-2 font-monospace" readonly value="@Model.NewKey" data-select-on-click />
+        </div>
+    </div>
+}
+
+@if (Model.Bots.Count == 0)
+{
+    <div class="card mb-3">
+        <div class="card-body text-secondary">No bot yet. Make a key below and start the program that runs the bot with it: the bot then appears here with its parameters.</div>
+    </div>
+}
+
+@foreach (var bot in Model.Bots)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            <h3 class="card-title">@bot.Name</h3>
+            <div class="card-actions d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-primary" asp-page="/BotSettings" asp-route-botId="@bot.Id">My settings</a>
+                <a class="btn btn-sm btn-outline-secondary" asp-page="/BotStrategy" asp-route-botId="@bot.Id">Strategy settings</a>
+            </div>
+        </div>
+        @if (bot.Users.Count == 0)
+        {
+            <div class="card-body text-secondary">Nobody has set it up yet. Start with "My settings".</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table card-table table-vcenter">
+                    <thead>
+                        <tr><th>Symbol</th><th>User</th><th>Switch</th><th>State</th><th>Account</th><th class="text-end">Balance</th><th>Last report</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in bot.Users)
+                        {
+                            var state = Model.StateOf(row);
+                            <tr>
+                                <td class="fw-bold">@row.Symbol</td>
+                                <td>@row.UserName @if (row.IsMine) { <span class="badge bg-blue-lt">you</span> }</td>
+                                <td><span class="badge @(row.IsEnabled ? "bg-green-lt" : "bg-secondary-lt")">@(row.IsEnabled ? "On" : "Off")</span></td>
+                                <td>
+                                    <span class="badge bg-@(state.Color)-lt">@state.Text</span>
+                                    @if (BotsModel.IsWaiting(row))
+                                    {
+                                        <div class="text-warning small">A change is waiting to be applied</div>
+                                    }
+                                    @if (row.Report?.Detail is { Length: > 0 } detail)
+                                    {
+                                        <div class="text-secondary small">@detail</div>
+                                    }
+                                </td>
+                                <td>
+                                    @row.AccountNumber
+                                    @if (row.Report?.IsLiveAccount is { } live)
+                                    {
+                                        <span class="badge @(live ? "bg-red-lt" : "bg-secondary-lt")">@(live ? "LIVE" : "demo")</span>
+                                    }
+                                </td>
+                                <td class="text-end">@row.Report?.Balance?.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                <td class="text-secondary text-nowrap">@row.Report?.ReportedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) @(row.Report is null ? "" : "UTC")</td>
+                                <td class="text-end text-nowrap">
+                                    @if (row.IsMine)
+                                    {
+                                        @if (row.IsEnabled)
+                                        {
+                                            <form method="post" asp-page-handler="SwitchOff" class="d-inline">
+                                                <input type="hidden" name="botId" value="@bot.Id" />
+                                                <input type="hidden" name="symbol" value="@row.Symbol" />
+                                                <button type="submit" class="btn btn-sm btn-warning">Switch off</button>
+                                            </form>
+                                        }
+                                        <a class="btn btn-sm btn-outline-primary" asp-page="/BotSettings" asp-route-botId="@bot.Id" asp-route-symbol="@row.Symbol">Edit</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Keys of the bot programs</h3></div>
+    @if (Model.Keys.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="table card-table table-vcenter">
+                <thead><tr><th>Name</th><th>Made</th><th>State</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var key in Model.Keys)
+                    {
+                        <tr>
+                            <td>@key.Name</td>
+                            <td class="text-secondary">@key.CreateDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</td>
+                            <td><span class="badge @(key.RevokedAt is null ? "bg-green-lt" : "bg-secondary-lt")">@(key.RevokedAt is null ? "Works" : "Revoked")</span></td>
+                            <td class="text-end">
+                                @if (key.RevokedAt is null)
+                                {
+                                    <form method="post" asp-page-handler="RevokeKey" asp-route-id="@key.Id" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="card-body">
+        <form method="post" asp-page-handler="CreateKey" class="row g-2" autocomplete="off">
+            <div class="col-sm-6 col-lg-4"><input type="text" name="name" maxlength="64" required class="form-control" placeholder="A name, for example: server" aria-label="Key name" /></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary">Make a key</button></div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,46 @@
+@page
+@model BotSettingsModel
+@{
+    ViewData["Title"] = "My bot settings";
+}
+
+<partial name="_BotMessages" model="Model" />
+
+@if (Model.Bot is { } bot)
+{
+    <p class="text-secondary">@bot.Name. Only you can change these. <a asp-page="/Bots">Back to the bots</a></p>
+    <partial name="_BotSymbolPicker" model='("/BotSettings", bot.Id, Model.Symbols, Model.Symbol)' />
+
+    @if (!string.IsNullOrEmpty(Model.Symbol))
+    {
+        <form method="post" class="card" autocomplete="off">
+            <input type="hidden" asp-for="BotId" />
+            <input type="hidden" asp-for="Symbol" />
+            <div class="card-header"><h3 class="card-title">@Model.Symbol</h3></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" asp-for="AccountNumber">Trading account number</label>
+                        <input asp-for="AccountNumber" type="number" min="1" class="form-control" />
+                        <div class="form-hint">The number only. Never a password here.</div>
+                    </div>
+                    @foreach (var parameter in Model.Parameters)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <partial name="_BotField" model="(parameter, Model.Values.GetValueOrDefault(parameter.Name))" />
+                        </div>
+                    }
+                </div>
+                @if (!Model.Parameters.Any())
+                {
+                    <p class="text-secondary mt-3 mb-0">No parameter is personal yet: choose them on the <a asp-page="/BotStrategy" asp-route-botId="@bot.Id">strategy settings</a> page.</p>
+                }
+                <label class="form-check form-switch mt-3 mb-0">
+                    <input asp-for="Enabled" class="form-check-input" />
+                    <span class="form-check-label">Run this bot for me on @Model.Symbol</span>
+                </label>
+            </div>
+            <div class="card-footer text-end"><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    }
+}

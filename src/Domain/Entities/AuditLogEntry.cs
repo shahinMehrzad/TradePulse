@@ -23,6 +23,12 @@ public static class AuditEntityTypes
     public const string ExchangeKey = "ExchangeKey";
     public const string Symbol = "Symbol";
     public const string SymbolListing = "SymbolListing";
+
+    /// <summary>The settings of a trading bot (see <see cref="TradingBot"/>), the strategy's and a user's own.</summary>
+    public const string TradingBot = "TradingBot";
+
+    /// <summary>A key a bot signs in with. The key itself is never written.</summary>
+    public const string BotApiKey = "BotApiKey";
 }
 
 /// <summary>Who changed which collection setting, and how. Written by the admin API only; never edited.</summary>

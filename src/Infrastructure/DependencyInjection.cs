@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IShockWatchConfigurationRepository, ShockWatchConfigurationRepository>();
         services.AddScoped<IWatchedSymbolSource, ConfiguredWatchedSymbols>();
         services.AddScoped<Application.Signals.ISignalStrategyConfigurationRepository, SignalStrategyConfigurationRepository>();
+        services.AddScoped<Application.Bots.IBotRepository, BotRepository>();
 
         // Work without a signed-in user (the collector) is done by "system"; the API registers the user of the request after this.
         services.TryAddScoped<ICurrentUser, SystemUser>();

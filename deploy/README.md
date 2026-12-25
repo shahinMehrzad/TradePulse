@@ -94,7 +94,12 @@ crontab -e
 * * * * * /opt/tradepulse/deploy/watchdog.sh >/dev/null 2>&1
 # the 1st and the 15th at 03:00 UTC: a backup
 0 3 1,15 * * /opt/tradepulse/deploy/backup.sh >> $HOME/tradepulse-backup.log 2>&1
+# Sundays at 04:00 UTC: remove Docker build cache not used for a week
+0 4 * * 0 docker builder prune -af --filter "until=168h" >/dev/null 2>&1
 ```
+Every `up -d --build` leaves build cache behind, which can fill the disk after many deploys. The prune removes only build cache,
+never containers or volumes; the next build may be slower. To free all of it at once: `docker builder prune -af`.
+
 (`chmod +x deploy/*.sh` if the files lost their executable bit.) They write to the system log (`journalctl -t tradepulse-ops`) and,
 with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` set, to the same Telegram chat as the collector. The messages only have names and
 numbers in them.
