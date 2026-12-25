@@ -1,0 +1,10 @@
+@model WebRazor.Api.BotParameterRow
+
+@* <details> opens on a click without any script, which the content security policy would block anyway. *@
+@if (!string.IsNullOrWhiteSpace(Model.Description))
+{
+    <details class="small">
+        <summary class="text-primary">What is this?</summary>
+        <div class="text-secondary mt-1">@Model.Description <span class="font-monospace">(@Model.Name)</span></div>
+    </details>
+}
