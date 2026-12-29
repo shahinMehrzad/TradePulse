@@ -36,6 +36,18 @@ public class BotWatchTests
         Assert.StartsWith("Bot works again", Assert.Single(watch.Look(Bots(Report("Running")))).Title);
     }
 
+    [Fact]
+    public void AWarningOfARunningBotIsSaidOnce()
+    {
+        var watch = new BotWatch(_time);
+
+        var alert = Assert.Single(watch.Look(Bots(Report("Running", "Warning: no calendar"))));
+
+        Assert.Equal("no calendar", alert.Body);
+        Assert.Empty(watch.Look(Bots(Report("Running", "Warning: no calendar"))));
+        Assert.Empty(watch.Look(Bots(Report("Running", "News today"))));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
