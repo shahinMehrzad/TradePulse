@@ -51,18 +51,21 @@ public sealed partial class TradePulseApiClient
     }
 
     public async Task<ApiResult> SaveMyBotSettingsAsync(
-        int id, string symbol, bool enabled, long? accountNumber, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+        int id, string symbol, bool live, bool enabled, long? accountNumber, IReadOnlyDictionary<string, string> values, decimal? minBalance,
+        CancellationToken cancellationToken)
     {
         using var response = await http.PutAsJsonAsync(
-            $"{BotsRoot}/{id}/my/{Uri.EscapeDataString(symbol)}", new { enabled, accountNumber, values }, cancellationToken);
+            $"{BotsRoot}/{id}/my/{Uri.EscapeDataString(symbol)}?live={Flag(live)}", new { enabled, accountNumber, values, minBalance }, cancellationToken);
         return await ToResultAsync(response, NotFoundBot, cancellationToken);
     }
 
-    public async Task<ApiResult> SwitchOffMyBotAsync(int id, string symbol, CancellationToken cancellationToken)
+    public async Task<ApiResult> SwitchOffMyBotAsync(int id, string symbol, bool live, CancellationToken cancellationToken)
     {
-        using var response = await http.PostAsync($"{BotsRoot}/{id}/my/{Uri.EscapeDataString(symbol)}/off", content: null, cancellationToken);
+        using var response = await http.PostAsync($"{BotsRoot}/{id}/my/{Uri.EscapeDataString(symbol)}/off?live={Flag(live)}", content: null, cancellationToken);
         return await ToResultAsync(response, NotFoundBot, cancellationToken);
     }
+
+    private static string Flag(bool value) => value ? "true" : "false";
 
     public async Task<(ApiResult Result, NewBotKey? Key)> CreateBotKeyAsync(string name, CancellationToken cancellationToken)
     {

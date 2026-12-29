@@ -91,3 +91,7 @@ The mail is sent with .NET's `SmtpClient`: **port 587 with STARTTLS** (the defau
 are not supported. Gmail with an app password, Zoho, Fastmail and the SMTP side of transactional services (SES, Mailgun, SendGrid, Resend) work; a provider
 that only accepts OAuth2 or has switched off password sign-in does not. For a server a transactional service is the safer choice. If one day it is needed,
 `SmtpEmailTransport` is the only class to replace (for example with MailKit), because everything else talks to `IEmailTransport`.
+
+## Trading bots
+
+The **API** also watches the trading bots that are switched on in the panel, and sends a message when one **failed**, when **nothing was heard from it** for about four minutes (the program that runs it, or its machine, is gone), and when it **works again**. Each message says whether it is a **LIVE** or a demo bot. One message per trouble, however long it lasts; a message that cannot be sent is tried again. Settings, for the API: `BotAlerts:Telegram:BotToken`, `BotAlerts:Telegram:ChatId` (in the deploy stack `BOT_TELEGRAM_BOT_TOKEN` and `BOT_TELEGRAM_CHAT_ID` in `deploy/.env`). It does not tell when the API itself is down: that is for an outside monitor.

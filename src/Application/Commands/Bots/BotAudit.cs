@@ -10,6 +10,8 @@ internal static class BotAudit
         => (await repository.GetBots(cancellationToken)).SingleOrDefault(b => b.Id == botId)
            ?? throw new ConfigurationNotFoundException("The bot does not exist.");
 
+    public static string Personal(string bot, string symbol, bool live) => $"{bot} / {symbol} / personal / {(live ? "live" : "demo")}";
+
     /// <summary>What is different between two sets of values, or <c>null</c> when nothing is. "default" stands for a value that is not set.</summary>
     public static string? Changes(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
     {

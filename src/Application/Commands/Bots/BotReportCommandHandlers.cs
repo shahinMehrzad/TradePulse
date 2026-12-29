@@ -9,7 +9,7 @@ namespace Application.Commands.Bots;
 public readonly record struct PublishBotParametersCommand(string BotName, IReadOnlyList<BotParameter> Parameters);
 
 public readonly record struct ReportBotStatusCommand(
-    string BotName, Guid UserId, string Symbol, BotStateEnum State, string? Detail, bool? IsLiveAccount, decimal? Balance, string? AppliedVersion);
+    string BotName, Guid UserId, string Symbol, bool IsLive, BotStateEnum State, string? Detail, bool? IsLiveAccount, decimal? Balance, string? AppliedVersion);
 
 public sealed class PublishBotParametersCommandHandler(IBotRepository repository, AuditTrail audit) : ICommandHandler<PublishBotParametersCommand, int>
 {
@@ -42,7 +42,7 @@ public sealed class ReportBotStatusCommandHandler(IBotRepository repository) : I
 
         await repository.SaveStatus(new BotStatus
         {
-            TradingBotId = bot.Id, UserId = request.UserId, Symbol = request.Symbol, State = request.State, Detail = request.Detail,
+            TradingBotId = bot.Id, UserId = request.UserId, Symbol = request.Symbol, IsLive = request.IsLive, State = request.State, Detail = request.Detail,
             IsLiveAccount = request.IsLiveAccount, Balance = request.Balance, AppliedVersion = request.AppliedVersion is { Length: <= 64 } v ? v : null,
         }, cancellationToken);
         return true;

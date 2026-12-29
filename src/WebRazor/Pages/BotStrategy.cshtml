@@ -9,7 +9,7 @@
 @if (Model.Bot is { } bot)
 {
     <p class="text-secondary">@bot.Name. These are the same for every user. <a asp-page="/Bots">Back to the bots</a></p>
-    <partial name="_BotSymbolPicker" model='("/BotStrategy", bot.Id, Model.Symbols, Model.Symbol)' />
+    <partial name="_BotSymbolPicker" model='("/BotStrategy", bot.Id, Model.Symbols, Model.Symbol, (bool?)null)' />
 
     @if (!string.IsNullOrEmpty(Model.Symbol))
     {
