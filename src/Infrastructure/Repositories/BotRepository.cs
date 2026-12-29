@@ -63,7 +63,7 @@ public class BotRepository(ConfigDbContext context, TimeProvider time) : IBotRep
     }
 
     public async Task<IReadOnlyList<BotUserSettings>> GetUserSettings(int botId, CancellationToken cancellationToken)
-        => await context.BotUserSettings.AsNoTracking().Where(s => s.TradingBotId == botId).OrderBy(s => s.Symbol).ThenBy(s => s.UserId).ToListAsync(cancellationToken);
+        => await context.BotUserSettings.AsNoTracking().Where(s => s.TradingBotId == botId).OrderBy(s => s.Symbol).ThenBy(s => s.UserId).ThenBy(s => s.IsLive).ToListAsync(cancellationToken);
 
     public async Task SaveUserSettings(BotUserSettings settings, CancellationToken cancellationToken)
     {
@@ -74,6 +74,9 @@ public class BotRepository(ConfigDbContext context, TimeProvider time) : IBotRep
         if (settings.AccountNumber is <= 0)
             throw new ConfigurationValidationException("An account number is a positive number.");
 
+        if (settings.MinBalance is <= 0)
+            throw new ConfigurationValidationException("The balance at which the bot stops is a positive amount, or empty.");
+
         if (settings.IsEnabled && settings.AccountNumber is null)
             throw new ConfigurationValidationException("A bot can be switched on only with an account number.");
 
@@ -82,13 +85,24 @@ public class BotRepository(ConfigDbContext context, TimeProvider time) : IBotRep
             && await context.BotUserSettings.AnyAsync(s => s.AccountNumber == account && s.UserId != settings.UserId, cancellationToken))
             throw new ConfigurationConflictException("Another user has this account number.");
 
+        // An account is either a demo or a live one, so the same number in both rows is a mistake, and a costly one.
+        if (settings.AccountNumber is { } number
+            && await context.BotUserSettings.AnyAsync(s => s.AccountNumber == number && s.IsLive != settings.IsLive, cancellationToken))
+            throw new ConfigurationValidationException(
+                $"This account number is used for {(settings.IsLive ? "demo" : "live")} settings: demo and live need accounts of their own.");
+
         var row = await context.BotUserSettings.SingleOrDefaultAsync(
-            s => s.TradingBotId == settings.TradingBotId && s.UserId == settings.UserId && s.Symbol == settings.Symbol, cancellationToken);
+            s => s.TradingBotId == settings.TradingBotId && s.UserId == settings.UserId && s.Symbol == settings.Symbol && s.IsLive == settings.IsLive,
+            cancellationToken);
         if (row is null)
-            context.BotUserSettings.Add(row = new BotUserSettings { TradingBotId = settings.TradingBotId, UserId = settings.UserId, Symbol = settings.Symbol });
+            context.BotUserSettings.Add(row = new BotUserSettings
+            {
+                TradingBotId = settings.TradingBotId, UserId = settings.UserId, Symbol = settings.Symbol, IsLive = settings.IsLive,
+            });
 
         row.IsEnabled = settings.IsEnabled;
         row.AccountNumber = settings.AccountNumber;
+        row.MinBalance = settings.MinBalance;
         row.Values = new Dictionary<string, string>(settings.Values, StringComparer.Ordinal);
         row.UpdatedAt = Now();
         await SaveAsync("These settings were saved at the same moment from somewhere else.", cancellationToken);
@@ -112,9 +126,13 @@ public class BotRepository(ConfigDbContext context, TimeProvider time) : IBotRep
         await FindBotAsync(status.TradingBotId, status.Symbol, cancellationToken);
 
         var row = await context.BotStatuses.SingleOrDefaultAsync(
-            s => s.TradingBotId == status.TradingBotId && s.UserId == status.UserId && s.Symbol == status.Symbol, cancellationToken);
+            s => s.TradingBotId == status.TradingBotId && s.UserId == status.UserId && s.Symbol == status.Symbol && s.IsLive == status.IsLive,
+            cancellationToken);
         if (row is null)
-            context.BotStatuses.Add(row = new BotStatus { TradingBotId = status.TradingBotId, UserId = status.UserId, Symbol = status.Symbol });
+            context.BotStatuses.Add(row = new BotStatus
+            {
+                TradingBotId = status.TradingBotId, UserId = status.UserId, Symbol = status.Symbol, IsLive = status.IsLive,
+            });
 
         row.State = status.State;
         row.Detail = status.Detail is { Length: > BotStatus.MaxDetailLength } detail ? detail[..BotStatus.MaxDetailLength] : status.Detail;

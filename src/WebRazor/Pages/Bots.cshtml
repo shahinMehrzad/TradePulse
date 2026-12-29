@@ -29,27 +29,29 @@
         <div class="card-header">
             <h3 class="card-title">@bot.Name</h3>
             <div class="card-actions d-flex flex-wrap gap-2">
-                <a class="btn btn-sm btn-outline-primary" asp-page="/BotSettings" asp-route-botId="@bot.Id">My settings</a>
+                <a class="btn btn-sm btn-outline-primary" asp-page="/BotSettings" asp-route-botId="@bot.Id">My demo settings</a>
+                <a class="btn btn-sm btn-outline-danger" asp-page="/BotSettings" asp-route-botId="@bot.Id" asp-route-live="true">My LIVE settings</a>
                 <a class="btn btn-sm btn-outline-secondary" asp-page="/BotStrategy" asp-route-botId="@bot.Id">Strategy settings</a>
             </div>
         </div>
         @if (bot.Users.Count == 0)
         {
-            <div class="card-body text-secondary">Nobody has set it up yet. Start with "My settings".</div>
+            <div class="card-body text-secondary">Nobody has set it up yet. Start with "My demo settings".</div>
         }
         else
         {
             <div class="table-responsive">
                 <table class="table card-table table-vcenter">
                     <thead>
-                        <tr><th>Symbol</th><th>User</th><th>Switch</th><th>State</th><th>Account</th><th class="text-end">Balance</th><th>Last report</th><th></th></tr>
+                        <tr><th>Symbol</th><th>Money</th><th>User</th><th>Switch</th><th>State</th><th>Account</th><th class="text-end">Balance</th><th>Last report</th><th></th></tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in bot.Users)
+                        @foreach (var row in bot.Users.OrderBy(u => u.Symbol).ThenByDescending(u => u.IsLive))
                         {
                             var state = Model.StateOf(row);
                             <tr>
                                 <td class="fw-bold">@row.Symbol</td>
+                                <td><span class="badge @(row.IsLive ? "bg-red text-white" : "bg-blue-lt")">@(row.IsLive ? "LIVE" : "DEMO")</span></td>
                                 <td>@row.UserName @if (row.IsMine) { <span class="badge bg-blue-lt">you</span> }</td>
                                 <td><span class="badge @(row.IsEnabled ? "bg-green-lt" : "bg-secondary-lt")">@(row.IsEnabled ? "On" : "Off")</span></td>
                                 <td>
@@ -80,10 +82,11 @@
                                             <form method="post" asp-page-handler="SwitchOff" class="d-inline">
                                                 <input type="hidden" name="botId" value="@bot.Id" />
                                                 <input type="hidden" name="symbol" value="@row.Symbol" />
-                                                <button type="submit" class="btn btn-sm btn-warning">Switch off</button>
+                                                <input type="hidden" name="live" value="@(row.IsLive ? "true" : "false")" />
+                                                <button type="submit" class="btn btn-sm @(row.IsLive ? "btn-danger" : "btn-warning")">Stop @(row.IsLive ? "LIVE" : "demo") @row.Symbol</button>
                                             </form>
                                         }
-                                        <a class="btn btn-sm btn-outline-primary" asp-page="/BotSettings" asp-route-botId="@bot.Id" asp-route-symbol="@row.Symbol">Edit</a>
+                                        <a class="btn btn-sm @(row.IsLive ? "btn-outline-danger" : "btn-outline-primary")" asp-page="/BotSettings" asp-route-botId="@bot.Id" asp-route-symbol="@row.Symbol" asp-route-live="@(row.IsLive ? "true" : "false")">Edit @(row.IsLive ? "LIVE" : "demo")</a>
                                     }
                                 </td>
                             </tr>

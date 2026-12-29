@@ -148,6 +148,15 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(15);
         }).RemoveAllLoggers(); // the bot token is part of the address
         services.AddHostedService<SecurityAlertDispatcher>();
+
+        // News about the trading bots (one failed, one is silent), to the Telegram chat its settings name.
+        services.Configure<BotAlertsOptions>(configuration.GetSection(BotAlertsOptions.SectionName));
+        services.AddHttpClient(BotAlertDispatcher.HttpClientName, client =>
+        {
+            client.BaseAddress = new Uri("https://api.telegram.org/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        }).RemoveAllLoggers(); // the bot token is part of the address
+        services.AddHostedService<BotAlertDispatcher>();
         services.AddScoped<IUserAdministration, UserAdministration>();
         services.Configure<Notifications.MailOptions>(configuration.GetSection(Notifications.MailOptions.SectionName));
         services.AddSingleton<IMailSender, Notifications.SmtpMailSender>();

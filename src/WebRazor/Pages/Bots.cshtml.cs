@@ -33,8 +33,9 @@ public class BotsModel(TradePulseApiClient api, SessionTokenStore store, TimePro
         return await LoadAsync(cancellationToken) ?? Page();
     }
 
-    public async Task<IActionResult> OnPostSwitchOffAsync(int botId, string symbol, CancellationToken cancellationToken)
-        => await FinishAsync(await api.SwitchOffMyBotAsync(botId, symbol, cancellationToken), "Your bot is switched off.", cancellationToken);
+    public async Task<IActionResult> OnPostSwitchOffAsync(int botId, string symbol, bool live, CancellationToken cancellationToken)
+        => await FinishAsync(await api.SwitchOffMyBotAsync(botId, symbol, live, cancellationToken),
+            $"Your {(live ? "LIVE" : "demo")} bot on {symbol} is switched off.", cancellationToken);
 
     public async Task<IActionResult> OnPostCreateKeyAsync(string? name, CancellationToken cancellationToken)
     {

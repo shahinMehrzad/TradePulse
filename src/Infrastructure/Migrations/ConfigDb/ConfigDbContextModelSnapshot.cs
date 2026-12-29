@@ -123,6 +123,9 @@ namespace Infrastructure.Migrations.ConfigDb
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<bool>("IsLive")
+                        .HasColumnType("boolean");
+
                     b.Property<bool?>("IsLiveAccount")
                         .HasColumnType("boolean");
 
@@ -145,7 +148,7 @@ namespace Infrastructure.Migrations.ConfigDb
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TradingBotId", "UserId", "Symbol")
+                    b.HasIndex("TradingBotId", "UserId", "Symbol", "IsLive")
                         .IsUnique();
 
                     b.ToTable("bot_statuses", "config");
@@ -196,6 +199,13 @@ namespace Infrastructure.Migrations.ConfigDb
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsLive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("MinBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -216,7 +226,7 @@ namespace Infrastructure.Migrations.ConfigDb
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TradingBotId", "UserId", "Symbol")
+                    b.HasIndex("TradingBotId", "UserId", "Symbol", "IsLive")
                         .IsUnique();
 
                     b.ToTable("bot_user_settings", "config", t =>

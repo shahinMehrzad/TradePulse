@@ -17,6 +17,9 @@ public class BotStatus
     public Guid UserId { get; set; }
     public string Symbol { get; set; } = string.Empty;
 
+    /// <summary>Which of the user's rows of this symbol the report is about (see <see cref="BotUserSettings.IsLive"/>).</summary>
+    public bool IsLive { get; set; }
+
     public BotStateEnum State { get; set; }
 
     /// <summary>A short line for the admin, for example why it failed. Never a secret.</summary>
