@@ -4,7 +4,7 @@ using Application.Notifications;
 namespace Application.Bots;
 
 /// <summary>
-/// Looks at what the bots that are switched on last said, and names what an admin should hear about: a bot that failed, one nobody has heard
+/// Looks at what the bots that are switched on last said, and names what an admin should hear about: a bot that failed or warns, one nobody has heard
 /// from (the program that runs them, or its machine, is gone), and later that it works again. One message per trouble, however long it lasts.
 /// Holds what it has said in memory only: after a restart a trouble that is still there is said once more.
 /// </summary>
@@ -19,11 +19,15 @@ public sealed class BotWatch(TimeProvider time)
     /// <summary>A bot that keeps crashing runs for a moment in between: only one that stays up is said to work again.</summary>
     public static readonly TimeSpan RecoveryHolds = TimeSpan.FromMinutes(2);
 
+    /// <summary>A report of a running bot that starts with this says something an admin should hear.</summary>
+    public const string WarningPrefix = "Warning: ";
+
     private sealed class Seen
     {
         public DateTimeOffset? TroubleSince { get; set; }
         public DateTimeOffset? GoodSince { get; set; }
         public bool Told { get; set; }
+        public bool Warned { get; set; }
     }
 
     private readonly Dictionary<(int, Guid, string, bool), Seen> _rows = [];
@@ -63,6 +67,10 @@ public sealed class BotWatch(TimeProvider time)
                 {
                     seen.TroubleSince = null;
                     seen.GoodSince ??= now;
+                    var warning = row.Report.Detail?.StartsWith(WarningPrefix, StringComparison.Ordinal) == true;
+                    if (warning && !seen.Warned)
+                        alerts.Add(new Alert($"Bot warning: {name}", row.Report.Detail![WarningPrefix.Length..]));
+                    seen.Warned = warning;
                     if (seen.Told && now - seen.GoodSince >= RecoveryHolds)
                     {
                         seen.Told = false;
