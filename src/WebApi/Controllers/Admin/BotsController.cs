@@ -21,7 +21,7 @@ public class BotsController(ICommandDispatcher dispatcher) : AdminControllerBase
 
     public record ImportRequest(JsonElement Parameters);
 
-    public record MySettingsRequest(bool Enabled, long? AccountNumber, IReadOnlyDictionary<string, string> Values);
+    public record MySettingsRequest(bool Enabled, long? AccountNumber, IReadOnlyDictionary<string, string> Values, decimal? MinBalance = null);
 
     public record KeyRequest(string Name);
 
@@ -54,18 +54,20 @@ public class BotsController(ICommandDispatcher dispatcher) : AdminControllerBase
 
     [HttpPut("{id:int}/my/{symbol}")]
     [RequireElevation]
-    public async Task<IActionResult> SaveMine(int id, string symbol, MySettingsRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> SaveMine(
+        int id, string symbol, MySettingsRequest request, CancellationToken cancellationToken, [FromQuery] bool live = false)
     {
         await dispatcher.SendAsync<SaveMyBotSettingsCommand, bool>(
-            new SaveMyBotSettingsCommand(id, CurrentUserId(), symbol, request.Enabled, request.AccountNumber, request.Values ?? new Dictionary<string, string>()),
+            new SaveMyBotSettingsCommand(id, CurrentUserId(), symbol, live, request.Enabled, request.AccountNumber, request.Values ?? new Dictionary<string, string>(),
+                request.MinBalance),
             cancellationToken);
         return NoContent();
     }
 
     [HttpPost("{id:int}/my/{symbol}/off")]
-    public async Task<IActionResult> SwitchOffMine(int id, string symbol, CancellationToken cancellationToken)
+    public async Task<IActionResult> SwitchOffMine(int id, string symbol, CancellationToken cancellationToken, [FromQuery] bool live = false)
     {
-        await dispatcher.SendAsync<SwitchOffMyBotCommand, bool>(new SwitchOffMyBotCommand(id, CurrentUserId(), symbol), cancellationToken);
+        await dispatcher.SendAsync<SwitchOffMyBotCommand, bool>(new SwitchOffMyBotCommand(id, CurrentUserId(), symbol, live), cancellationToken);
         return NoContent();
     }
 

@@ -20,16 +20,16 @@ public sealed class GetBotsQueryHandler(IBotRepository repository, IUserAdminist
         foreach (var bot in bots)
         {
             var strategies = await repository.GetStrategySettings(bot.Id, cancellationToken);
-            var reports = (await repository.GetStatuses(bot.Id, cancellationToken)).ToDictionary(s => (s.UserId, s.Symbol));
+            var reports = (await repository.GetStatuses(bot.Id, cancellationToken)).ToDictionary(s => (s.UserId, s.Symbol, s.IsLive));
             var rows = (await repository.GetUserSettings(bot.Id, cancellationToken)).Select(row =>
             {
                 var strategy = strategies.FirstOrDefault(s => s.Symbol == row.Symbol)?.Values ?? new Dictionary<string, string>();
-                var report = reports.GetValueOrDefault((row.UserId, row.Symbol));
+                var report = reports.GetValueOrDefault((row.UserId, row.Symbol, row.IsLive));
                 return new BotUserRow(
-                    row.UserId, names.GetValueOrDefault(row.UserId, "?"), row.Symbol, row.IsEnabled, row.AccountNumber, row.Values,
+                    row.UserId, names.GetValueOrDefault(row.UserId, "?"), row.Symbol, row.IsLive, row.IsEnabled, row.AccountNumber, row.Values,
                     BotAssignments.Version(row.AccountNumber, BotSettingRules.Merge(bot, strategy, row.Values)),
                     report is null ? null : new BotReport(report.State.ToString(), report.Detail, report.IsLiveAccount, report.Balance, report.AppliedVersion, report.ReportedAt),
-                    row.UserId == request.CurrentUserId);
+                    row.UserId == request.CurrentUserId, row.MinBalance);
             });
 
             result.Add(new BotOverview(

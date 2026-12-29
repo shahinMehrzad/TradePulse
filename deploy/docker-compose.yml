@@ -65,6 +65,10 @@ services:
       SecurityAlerts__InstanceName: ${ALERT_INSTANCE_NAME:-tradepulse}
       SecurityAlerts__Telegram__BotToken: ${SECURITY_TELEGRAM_BOT_TOKEN:-}
       SecurityAlerts__Telegram__ChatId: ${SECURITY_TELEGRAM_CHAT_ID:-}
+      # "A trading bot failed or is silent" (docs/alerts.md). Empty: the panel's Bots page is the only place that says so.
+      BotAlerts__InstanceName: ${ALERT_INSTANCE_NAME:-tradepulse}
+      BotAlerts__Telegram__BotToken: ${BOT_TELEGRAM_BOT_TOKEN:-}
+      BotAlerts__Telegram__ChatId: ${BOT_TELEGRAM_CHAT_ID:-}
       # The same mail server as the collector's alerts. Without SMTP_HOST and SMTP_FROM the API offers no sign-in codes by email.
       Email__Host: ${SMTP_HOST:-}
       Email__Port: ${SMTP_PORT:-587}

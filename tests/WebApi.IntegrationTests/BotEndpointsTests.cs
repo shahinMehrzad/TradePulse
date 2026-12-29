@@ -88,6 +88,26 @@ public class BotEndpointsTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task DemoAndLiveAreSetUpAndStoppedApart()
+    {
+        var clients = await SignInAsync();
+        var bot = BotClient((await NewKeyAsync(clients)).Key);
+        await bot.PutAsJsonAsync("/api/bot/two/parameters", Parameters, Ct);
+        var id = (await clients.Admin.GetFromJsonAsync<List<Overview>>("/api/admin/bots", Ct))!.Single(b => b.Name == "two").Id;
+
+        foreach (var (query, account) in new[] { ("", 501), ("?live=true", 502) })
+            Assert.Equal(HttpStatusCode.NoContent, (await clients.Elevated.PutAsJsonAsync($"/api/admin/bots/{id}/my/BTCUSD{query}",
+                new { enabled = true, accountNumber = account, values = new { } }, Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await clients.Admin.PostAsync($"/api/admin/bots/{id}/my/BTCUSD/off?live=true", null, Ct)).StatusCode);
+
+        var assignments = await bot.GetFromJsonAsync<List<Slot>>("/api/bot/two/assignments", Ct);
+        Assert.Equal([(false, true, 501L), (true, false, 502L)], assignments!.Select(a => (a.IsLive, a.IsEnabled, a.AccountNumber)));
+    }
+
+    private record Slot(bool IsLive, bool IsEnabled, long AccountNumber);
+
+    [Fact]
     public async Task WhatChangesHowABotTradesNeedsAFreshCode()
     {
         var clients = await SignInAsync();

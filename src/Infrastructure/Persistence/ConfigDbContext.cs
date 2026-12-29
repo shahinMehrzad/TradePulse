@@ -207,10 +207,11 @@ public class ConfigDbContext : DbContext
 
             e.Property(x => x.UpdatedAt).HasColumnType("timestamp");
             e.Property(x => x.Symbol).HasMaxLength(20);
+            e.Property(x => x.MinBalance).HasPrecision(18, 2);
             AsJson(e.Property(x => x.Values), () => new Dictionary<string, string>());
 
             e.HasOne<TradingBot>().WithMany().HasForeignKey(x => x.TradingBotId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol }).IsUnique();
+            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol, x.IsLive }).IsUnique();
         });
 
         // The last report per user, bot and symbol.
@@ -225,7 +226,7 @@ public class ConfigDbContext : DbContext
             e.Property(x => x.Balance).HasPrecision(18, 2);
 
             e.HasOne<TradingBot>().WithMany().HasForeignKey(x => x.TradingBotId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol }).IsUnique();
+            e.HasIndex(x => new { x.TradingBotId, x.UserId, x.Symbol, x.IsLive }).IsUnique();
         });
 
         builder.Entity<BotApiKey>(e =>

@@ -61,7 +61,8 @@ public class BotPageTests(PanelFactory panel) : IClassFixture<PanelFactory>
         Assert.Contains("Running", text);
         Assert.Contains("A change is waiting to be applied", text);
         Assert.Contains("444.48", text);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, ">Switch off<"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, ">Stop demo XAUUSD<"));
+        Assert.DoesNotContain("Stop LIVE", html);
     }
 
     [Fact]
@@ -75,6 +76,26 @@ public class BotPageTests(PanelFactory panel) : IClassFixture<PanelFactory>
         Assert.Contains("name=\"Values[Size]\" value=\"2\"", html);
         Assert.DoesNotContain("Values[Hours]", html);
         Assert.Contains("value=\"111\"", html);
+    }
+
+    [Fact]
+    public async Task TheLiveSettingsSayThatTheyAreLiveAndTakeNothingFromTheDemoOnes()
+    {
+        Bots();
+        Confirm();
+
+        var html = await GetAsync("/BotSettings?botId=7&symbol=XAUUSD&live=true");
+        var text = Html.Text(html);
+
+        Assert.Contains("XAUUSD: LIVE account, real money", text);
+        Assert.Contains("with REAL money", text);
+        Assert.Contains("data-confirm=\"Save the LIVE settings of XAUUSD?", html);
+        Assert.DoesNotContain("value=\"111\"", html);
+        Assert.DoesNotContain("name=\"Values[Size]\" value=\"2\"", html);
+
+        var demo = await GetAsync("/BotSettings?botId=7&symbol=XAUUSD");
+        Assert.DoesNotContain("Save the LIVE settings", demo);
+        Assert.Contains("XAUUSD: demo account", Html.Text(demo));
     }
 
     [Fact]

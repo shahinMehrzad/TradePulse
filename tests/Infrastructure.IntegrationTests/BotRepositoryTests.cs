@@ -102,6 +102,18 @@ public class BotRepositoryTests(PostgresFixture postgres)
         Assert.False(rows.Single(r => r.UserId == First).IsEnabled);
         Assert.Equal("3", rows.Single(r => r.UserId == Second).Values["Size"]);
         await Assert.ThrowsAsync<ConfigurationConflictException>(() => repository().SaveUserSettings(Row(id, Second, 111), Ct));
+
+        // Demo and live are two rows of one user and symbol, each with an account of its own.
+        var live = Row(id, First, 333, size: "4");
+        live.IsLive = true;
+        live.MinBalance = 100.5m;
+        await repository().SaveUserSettings(live, Ct);
+        live.AccountNumber = 111;
+        await Assert.ThrowsAsync<ConfigurationValidationException>(() => repository().SaveUserSettings(live, Ct));
+
+        var mine = (await repository().GetUserSettings(id, Ct)).Where(r => r.UserId == First).ToList();
+        Assert.Equal(100.5m, mine.Single(r => r.IsLive).MinBalance);
+        Assert.Equal([(false, 111L), (true, 333L)], mine.Select(r => (r.IsLive, r.AccountNumber!.Value)));
     }
 
     [Fact]

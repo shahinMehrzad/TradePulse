@@ -11,8 +11,8 @@ public record BotChoiceRow(string Value, string Label);
 public record BotStrategyRow(string Symbol, Dictionary<string, string> Values, DateTime UpdatedAt);
 
 public record BotUserRow(
-    Guid UserId, string UserName, string Symbol, bool IsEnabled, long? AccountNumber, Dictionary<string, string> Values,
-    string CurrentVersion, BotReportRow? Report, bool IsMine);
+    Guid UserId, string UserName, string Symbol, bool IsLive, bool IsEnabled, long? AccountNumber, Dictionary<string, string> Values,
+    string CurrentVersion, BotReportRow? Report, bool IsMine, decimal? MinBalance = null);
 
 public record BotReportRow(string State, string? Detail, bool? IsLiveAccount, decimal? Balance, string? AppliedVersion, DateTime ReportedAt);
 

@@ -32,8 +32,8 @@ public sealed class GetBotAssignmentsQueryHandler(IBotRepository repository, IUs
                     var user = accounts.GetValueOrDefault(row.UserId);
                     var parameters = BotSettingRules.Merge(bot, strategies.GetValueOrDefault(row.Symbol) ?? new Dictionary<string, string>(), row.Values);
                     return new BotAssignment(
-                        row.UserId, user?.UserName ?? "?", row.Symbol, row.IsEnabled && user is { IsDisabled: false }, row.AccountNumber!.Value,
-                        parameters, BotAssignments.Version(row.AccountNumber, parameters));
+                        row.UserId, user?.UserName ?? "?", row.Symbol, row.IsLive, row.IsEnabled && user is { IsDisabled: false }, row.AccountNumber!.Value,
+                        parameters, BotAssignments.Version(row.AccountNumber, parameters), row.MinBalance);
                 })
         ];
     }

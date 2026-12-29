@@ -18,7 +18,8 @@ public class BotController(ICommandDispatcher dispatcher) : BaseController
     public record ParametersRequest(IReadOnlyList<BotParameter> Parameters);
 
     public record StatusRequest(
-        Guid UserId, string Symbol, BotStateEnum State, string? Detail, bool? IsLiveAccount, decimal? Balance, string? AppliedVersion);
+        Guid UserId, string Symbol, BotStateEnum State, string? Detail, bool? IsLiveAccount, decimal? Balance, string? AppliedVersion,
+        bool IsLive = false);
 
     /// <summary>The bot says which parameters it has. The first time, this is what makes it appear in the panel.</summary>
     [HttpPut("parameters")]
@@ -28,7 +29,7 @@ public class BotController(ICommandDispatcher dispatcher) : BaseController
         return NoContent();
     }
 
-    /// <summary>What should be running: one entry per user and symbol with an account number.</summary>
+    /// <summary>What should be running: one entry per user, symbol and demo or live with an account number.</summary>
     [HttpGet("assignments")]
     public async Task<IActionResult> Assignments(string botName, CancellationToken cancellationToken)
         => Ok(await dispatcher.SendAsync<GetBotAssignmentsQuery, IReadOnlyList<BotAssignment>>(new GetBotAssignmentsQuery(botName), cancellationToken));
@@ -37,7 +38,7 @@ public class BotController(ICommandDispatcher dispatcher) : BaseController
     public async Task<IActionResult> Report(string botName, StatusRequest r, CancellationToken cancellationToken)
     {
         await dispatcher.SendAsync<ReportBotStatusCommand, bool>(
-            new ReportBotStatusCommand(botName, r.UserId, r.Symbol, r.State, r.Detail, r.IsLiveAccount, r.Balance, r.AppliedVersion), cancellationToken);
+            new ReportBotStatusCommand(botName, r.UserId, r.Symbol, r.IsLive, r.State, r.Detail, r.IsLiveAccount, r.Balance, r.AppliedVersion), cancellationToken);
         return NoContent();
     }
 }
