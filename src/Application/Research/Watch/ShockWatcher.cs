@@ -15,6 +15,12 @@ namespace Application.Research.Watch;
 public sealed record WatchedSymbol(ExchangeEnum Exchange, MarketTypeEnum MarketType, int SymbolListingId, ExchangeSymbol Symbol);
 
 /// <summary>
+/// Where the news about the watch itself goes (blind, back, warming up, started): the channels that tell how the system is doing. The chat of
+/// the moves gets moves only.
+/// </summary>
+public sealed record WatchHealthChannels(IReadOnlyList<INotifier> Notifiers);
+
+/// <summary>
 /// Follows the live trades of the symbols it is given and tells the admin the moment the price of one moves far more than it usually
 /// does. The list of symbols may change while it runs (the admin switches symbols on and off): every
 /// <see cref="ShockWatchOptions.WatchListRefresh"/> it is compared with what is followed, and only the symbols that changed are
@@ -22,7 +28,7 @@ public sealed record WatchedSymbol(ExchangeEnum Exchange, MarketTypeEnum MarketT
 /// <para>
 /// Nothing here may be slow: a socket callback only puts a trade in a bounded queue, one task judges them in order, one task
 /// subscribes and unsubscribes, and another sends the messages and stores the alerts, so a slow Telegram, database or exchange never
-/// holds up the trades. A watch that cannot see a symbol is told to the admin too, because its silence looks exactly like a calm market.
+/// holds up the trades. A watch that cannot see a symbol is told too (on the health channels), because its silence looks exactly like a calm market.
 /// </para>
 /// </summary>
 public sealed class ShockWatcher(
@@ -30,6 +36,7 @@ public sealed class ShockWatcher(
     IShockAlertStore store,
     ICandleRepository candleRepository,
     IEnumerable<INotifier> notifiers,
+    WatchHealthChannels health,
     ShockWatchOptions options,
     TimeProvider time,
     ILogger<ShockWatcher> logger)
@@ -49,7 +56,7 @@ public sealed class ShockWatcher(
     /// What the admin is told and what is kept: the words (null when the alert is only to be kept, because its symbol was told about recently or
     /// because it only ends), and the alert to keep (null for a message about the watch itself).
     /// </summary>
-    private readonly record struct Outgoing(Alert? Message, ShockAlert? ToStore);
+    private readonly record struct Outgoing(Alert? Message, ShockAlert? ToStore, bool AboutTheWatch = false);
 
     /// <summary>Everything the judging task knows about one followed symbol.</summary>
     private sealed class Tracked(WatchedSymbol symbol, ShockDetector detector, Listener listener)
@@ -163,7 +170,7 @@ public sealed class ShockWatcher(
                 if (!state.Told && now - state.Since >= options.BlindAfter)
                 {
                     state.Told = true;
-                    outgoing.TryWrite(new Outgoing(ShockAlertMessage.Blind(name, now - state.Since), null));
+                    outgoing.TryWrite(new Outgoing(ShockAlertMessage.Blind(name, now - state.Since), null, AboutTheWatch: true));
                 }
 
                 failing[name] = state;
@@ -172,7 +179,7 @@ public sealed class ShockWatcher(
 
             subscribed[name] = one;
             if (failing.Remove(name, out var was) && was.Told)
-                outgoing.TryWrite(new Outgoing(ShockAlertMessage.Restored(name, now - was.Since), null));
+                outgoing.TryWrite(new Outgoing(ShockAlertMessage.Restored(name, now - was.Since), null, AboutTheWatch: true));
 
             logger.LogInformation("Following the trades of {Symbol}", name);
         }
@@ -198,7 +205,7 @@ public sealed class ShockWatcher(
         if (result.Success)
         {
             if (!seeded)
-                outgoing.TryWrite(new Outgoing(ShockAlertMessage.WarmingUp(symbol.Symbol.Value, TimeSpan.FromSeconds(options.BaselineSeconds)), null));
+                outgoing.TryWrite(new Outgoing(ShockAlertMessage.WarmingUp(symbol.Symbol.Value, TimeSpan.FromSeconds(options.BaselineSeconds)), null, AboutTheWatch: true));
 
             return new Subscribed(symbol, result.Value);
         }
@@ -352,7 +359,7 @@ public sealed class ShockWatcher(
             if (_names.Count == 0 || now - _since < window)
                 return;
 
-            outgoing.TryWrite(new Outgoing(message(string.Join(", ", _names), _longest), null));
+            outgoing.TryWrite(new Outgoing(message(string.Join(", ", _names), _longest), null, AboutTheWatch: true));
             _names.Clear();
             _longest = TimeSpan.Zero;
         }
@@ -417,7 +424,7 @@ public sealed class ShockWatcher(
         {
             if (message.Message is { } words)
             {
-                foreach (var notifier in notifiers)
+                foreach (var notifier in message.AboutTheWatch ? health.Notifiers : notifiers)
                     await SendOneAsync(notifier, words, stop);
             }
 
@@ -497,8 +504,10 @@ public sealed class ShockWatcher(
 
         public void OnConnectionRestored(TimeSpan offlineFor)
         {
-            Interlocked.Exchange(ref _lostAtTicks, 0);
-            Interlocked.Exchange(ref _restoredAfterTicks, Math.Max(1, offlineFor.Ticks));
+            // The adapter may count only its last try to reconnect; the time since the first loss is the whole time nothing was seen.
+            var lostAt = Interlocked.Exchange(ref _lostAtTicks, 0);
+            var sinceLost = lostAt == 0 ? 0 : time.GetUtcNow().UtcTicks - lostAt;
+            Interlocked.Exchange(ref _restoredAfterTicks, Math.Max(1, Math.Max(sinceLost, offlineFor.Ticks)));
         }
 
         public long TakeDropped() => Interlocked.Exchange(ref _dropped, 0);

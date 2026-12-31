@@ -23,6 +23,7 @@ public class ShockWatcherListTests
     private readonly FakeShockAlertStore _store = new();
     private readonly FakeCandleRepository _candles = new();
     private readonly RecordingNotifier _telegram = new("telegram");
+    private readonly RecordingNotifier _health = new("health");
     private readonly FakeWatchedSymbolSource _source = new();
     private readonly CancellationTokenSource _stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
@@ -30,7 +31,7 @@ public class ShockWatcherListTests
     public ShockWatcherListTests() => _candles.Stored.AddRange(MinuteCandles());
 
     private Task Run(ShockWatchOptions? options = null) => Task.Run(() =>
-        new ShockWatcher(_stream, _store, _candles, [_telegram], options ?? Options, _time, NullLogger<ShockWatcher>.Instance).RunAsync(_source, _stop.Token), Ct);
+        new ShockWatcher(_stream, _store, _candles, [_telegram], new WatchHealthChannels([_health]), options ?? Options, _time, NullLogger<ShockWatcher>.Instance).RunAsync(_source, _stop.Token), Ct);
 
     private async Task StopAsync(Task run)
     {
@@ -116,7 +117,7 @@ public class ShockWatcherListTests
         eth.OnConnectionLost();
         await PassAsync(25);                                   // blind after 15 s, told together once the digest window is over
 
-        var blind = Assert.Single(_telegram.Sent);
+        var blind = Assert.Single(_health.Sent);
         Assert.Equal("Watch is blind", blind.Title);
         Assert.Contains("BTCUSDT", blind.Body);
         Assert.Contains("ETHUSDT", blind.Body);
@@ -125,8 +126,8 @@ public class ShockWatcherListTests
         eth.OnConnectionRestored(TimeSpan.FromSeconds(42));
         await PassAsync(8);
 
-        Assert.Equal(2, _telegram.Sent.Count);
-        var back = _telegram.Sent[1];
+        Assert.Equal(2, _health.Sent.Count);
+        var back = _health.Sent[1];
         Assert.Equal("Watch sees the market again", back.Title);
         Assert.Contains("BTCUSDT", back.Body);
         Assert.Contains("ETHUSDT", back.Body);
@@ -145,10 +146,11 @@ public class ShockWatcherListTests
 
         await ListenerOfAsync("BTCUSDT");
         await ListenerOfAsync("ETHUSDT");
-        await WaitForAsync(() => _telegram.Sent.Count > 0, "the warm-up message");
+        await WaitForAsync(() => _health.Sent.Count > 0, "the warm-up message");
         await PassAsync(3);
 
-        Assert.Equal("ETHUSDT warming up", Assert.Single(_telegram.Sent).Title);
+        Assert.Equal("ETHUSDT warming up", Assert.Single(_health.Sent).Title);
+        Assert.Empty(_telegram.Sent);
         await StopAsync(run);
     }
 
