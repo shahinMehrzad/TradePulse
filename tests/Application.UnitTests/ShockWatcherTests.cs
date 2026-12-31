@@ -22,6 +22,7 @@ public class ShockWatcherTests
     private readonly FakeCandleRepository _candles = new();
     private readonly RecordingNotifier _telegram = new("telegram");
     private readonly RecordingNotifier _email = new("email");
+    private readonly RecordingNotifier _health = new("health");
     private readonly CancellationTokenSource _stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
     // A symbol normally has the last hour of 1 minute candles stored (the collector keeps them), so the watch starts from them.
@@ -29,7 +30,7 @@ public class ShockWatcherTests
 
     private ShockWatchOptions _options = Options;
 
-    private ShockWatcher NewWatcher() => new(_stream, _store, _candles, [_telegram, _email], _options, _time, NullLogger<ShockWatcher>.Instance);
+    private ShockWatcher NewWatcher() => new(_stream, _store, _candles, [_telegram, _email], new WatchHealthChannels([_health]), _options, _time, NullLogger<ShockWatcher>.Instance);
 
     private Task Run() => Task.Run(() => NewWatcher().RunAsync(Symbols, _stop.Token), Ct);
 
@@ -217,48 +218,48 @@ public class ShockWatcherTests
 
         listener.OnConnectionLost();
         await PassAsync(10);
-        Assert.Empty(_telegram.Sent);                      // a short drop is not worth a message
+        Assert.Empty(_health.Sent);                      // a short drop is not worth a message
 
         await PassAsync(10);
-        await WaitForAsync(() => _telegram.Sent.Count == 1, "the blind message");
+        await WaitForAsync(() => _health.Sent.Count == 1, "the blind message");
         await PassAsync(10);
-        Assert.Equal("Watch is blind", Assert.Single(_telegram.Sent).Title);   // once, not every second
+        Assert.Equal("Watch is blind", Assert.Single(_health.Sent).Title);   // once, not every second
 
         listener.OnConnectionRestored(TimeSpan.FromSeconds(30));
         await PassAsync(2);
-        await WaitForAsync(() => _telegram.Sent.Count == 2, "the restored message");
-        Assert.Equal("Watch sees the market again", _telegram.Sent[1].Title);
+        await WaitForAsync(() => _health.Sent.Count == 2, "the restored message");
+        Assert.Equal("Watch sees the market again", _health.Sent[1].Title);
         await StopAsync(run);
     }
 
     [Fact]
     public async Task AMessageRefusedAsTooManyRequestsIsSentAgainAfterTheWaitTelegramAsksFor()
     {
-        _telegram.RetryAfterOnce = TimeSpan.FromSeconds(12);
+        _health.RetryAfterOnce = TimeSpan.FromSeconds(12);
         var run = Run();
         var listener = await SubscribedAsync();
 
         listener.OnConnectionLost();
         await PassAsync(17);                               // blind: the first send is refused
-        Assert.Empty(_telegram.Sent);
+        Assert.Empty(_health.Sent);
 
         await PassAsync(14);                               // the 12 s it asked for, and a second more
-        await WaitForAsync(() => _telegram.Sent.Count == 1, "the blind message, sent again");
-        Assert.Equal("Watch is blind", _telegram.Sent[0].Title);
+        await WaitForAsync(() => _health.Sent.Count == 1, "the blind message, sent again");
+        Assert.Equal("Watch is blind", _health.Sent[0].Title);
         await StopAsync(run);
     }
 
     [Fact]
     public async Task AWaitLongerThanTheLimitIsNotWaitedFor()
     {
-        _telegram.RetryAfterOnce = TimeSpan.FromMinutes(10);
+        _health.RetryAfterOnce = TimeSpan.FromMinutes(10);
         var run = Run();
         var listener = await SubscribedAsync();
 
         listener.OnConnectionLost();
         await PassAsync(100);
 
-        Assert.Empty(_telegram.Sent);                      // dropped, as before; the next message is not held up for ten minutes
+        Assert.Empty(_health.Sent);                      // dropped, as before; the next message is not held up for ten minutes
         await StopAsync(run);
     }
 
@@ -273,7 +274,7 @@ public class ShockWatcherTests
         listener.OnConnectionRestored(TimeSpan.FromSeconds(5));
         await PassAsync(20);
 
-        Assert.Empty(_telegram.Sent);
+        Assert.Empty(_health.Sent);
         await StopAsync(run);
     }
 
@@ -287,13 +288,13 @@ public class ShockWatcherTests
         await WaitForAsync(() => _stream.SubscribeCalls == 1, "the first attempt");
         await PassAsync(30);                                 // retry after 30 s fails again, 30 s offline: blind
         await WaitForAsync(() => _stream.SubscribeCalls == 2, "the second attempt");
-        await WaitForAsync(() => _telegram.Sent.Count == 1, "the blind message");
-        Assert.Equal("Watch is blind", _telegram.Sent[0].Title);
+        await WaitForAsync(() => _health.Sent.Count == 1, "the blind message");
+        Assert.Equal("Watch is blind", _health.Sent[0].Title);
 
         await PassAsync(30);                                 // the third attempt works
         await WaitForAsync(() => _stream.Listener is not null, "the subscription");
-        await WaitForAsync(() => _telegram.Sent.Count == 2, "the restored message");
-        Assert.Equal("Watch sees the market again", _telegram.Sent[1].Title);
+        await WaitForAsync(() => _health.Sent.Count == 2, "the restored message");
+        Assert.Equal("Watch sees the market again", _health.Sent[1].Title);
         await StopAsync(run);
     }
 
@@ -347,12 +348,13 @@ public class ShockWatcherTests
         var listener = await SubscribedAsync();
 
         Quiet(listener, 0, 60, second => Price(second, at: 30, jump: 0.01m));
-        await WaitForAsync(() => _telegram.Sent.Count > 0, "the warm-up message");
+        await WaitForAsync(() => _health.Sent.Count > 0, "the warm-up message");
         await PassAsync(3);
 
-        var message = Assert.Single(_telegram.Sent);
+        var message = Assert.Single(_health.Sent);
         Assert.Equal("BTCUSDT warming up", message.Title);
         Assert.Contains("no recent 1 minute candles", message.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_telegram.Sent);
         await StopAsync(run);
     }
 
@@ -365,10 +367,11 @@ public class ShockWatcherTests
         var listener = await SubscribedAsync();
 
         Quiet(listener, 0, 60, second => Price(second, at: 30, jump: 0.01m));
-        await WaitForAsync(() => _telegram.Sent.Count > 0, "the warm-up message");
+        await WaitForAsync(() => _health.Sent.Count > 0, "the warm-up message");
         await PassAsync(3);
 
-        Assert.True(IsWarmingUp(Assert.Single(_telegram.Sent)), "the jump was not judged, only the warm-up was told");
+        Assert.True(IsWarmingUp(Assert.Single(_health.Sent)), "the jump was not judged, only the warm-up was told");
+        Assert.Empty(_telegram.Sent);
         await StopAsync(run);
     }
 
@@ -382,7 +385,7 @@ public class ShockWatcherTests
 
         Quiet(listener, 0, 200, second => Price(second, at: 150, jump: 0.01m));
         await WaitForAsync(() => _telegram.Sent.Any(m => m.Title.StartsWith("BTCUSDT +")), "the alert");
-        Assert.Single(_telegram.Sent, IsWarmingUp);
+        Assert.Single(_health.Sent, IsWarmingUp);
         await StopAsync(run);
     }
 
@@ -393,14 +396,14 @@ public class ShockWatcherTests
         _stream.Answers.Enqueue(ExchangeResult<IAsyncDisposable>.Fail("the exchange said no"));
         var run = Run();
         await WaitForAsync(() => _stream.SubscribeCalls == 1, "the first attempt");
-        Assert.DoesNotContain(_telegram.Sent, IsWarmingUp);   // nothing is watched yet: it would be told for a symbol that is not followed
+        Assert.DoesNotContain(_health.Sent, IsWarmingUp);   // nothing is watched yet: it would be told for a symbol that is not followed
 
         await PassAsync(30);
         await SubscribedAsync();
-        await WaitForAsync(() => _telegram.Sent.Any(IsWarmingUp), "the warm-up message");
+        await WaitForAsync(() => _health.Sent.Any(IsWarmingUp), "the warm-up message");
         await PassAsync(65);
 
-        Assert.Single(_telegram.Sent, IsWarmingUp);
+        Assert.Single(_health.Sent, IsWarmingUp);
         await StopAsync(run);
     }
 }

@@ -12,6 +12,7 @@ internal static class ShockTape
     /// <summary>A short memory keeps the made-up series short; the rule is the same.</summary>
     public static readonly ShockWatchOptions Options = new()
     {
+        BlindAfter = TimeSpan.FromSeconds(15),
         WindowSeconds = 10,
         BaselineSeconds = 100,
         MergeGap = TimeSpan.FromSeconds(60),
@@ -21,6 +22,7 @@ internal static class ShockTape
     /// <summary><see cref="Options"/> with the production wait before blind / restored symbols are told together.</summary>
     public static readonly ShockWatchOptions OptionsWithDigest = new()
     {
+        BlindAfter = Options.BlindAfter,
         WindowSeconds = Options.WindowSeconds,
         BaselineSeconds = Options.BaselineSeconds,
         MergeGap = Options.MergeGap,
