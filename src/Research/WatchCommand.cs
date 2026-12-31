@@ -25,8 +25,8 @@ namespace Research;
 /// <para>
 /// Settings (user secrets or environment, never appsettings): the rule under <c>Watch:Rule</c> (every field of
 /// <see cref="ShockWatchOptions"/>), the alert channels under <c>Watch:Alerts</c> with the same shape as the collector's
-/// <c>Alerts</c> but their own bot, so the watch's messages do not mix with the collector's. Without a channel the alerts only
-/// go to the console.
+/// <c>Alerts</c> but their own bot, which gets the moves and nothing else. News about the watch itself (started, blind, back,
+/// warming up) goes to <c>Watch:HealthAlerts:Telegram</c>, the bot of the system's health. Without a channel it all goes to the console.
 /// </para>
 /// </summary>
 internal static class WatchCommand
@@ -81,6 +81,7 @@ internal static class WatchCommand
         services.AddBinanceExchange(configuration);
         services.AddNotifiers(configuration.GetSection("Watch"));
         services.AddSingleton<INotifier, ConsoleNotifier>();
+        services.AddWatchHealthChannels(configuration.GetSection("Watch"), new ConsoleNotifier());
         services.AddSingleton(rule);
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ShockWatcher>();
@@ -131,7 +132,7 @@ internal static class WatchCommand
             following = "the symbols switched on in the admin panel";
         }
 
-        await TellStartedAsync(scope.ServiceProvider.GetServices<INotifier>(), following, rule);
+        await TellStartedAsync(scope.ServiceProvider.GetRequiredService<WatchHealthChannels>().Notifiers, following, rule);
 
         await scope.ServiceProvider.GetRequiredService<ShockWatcher>().RunAsync(source, cancellation.Token);
         return 0;

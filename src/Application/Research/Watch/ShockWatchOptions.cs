@@ -70,10 +70,10 @@ public sealed record ShockWatchOptions
     public TimeSpan SeedMaxAge { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// How long the connection may be down before the admin is told the watch is blind. Silence of a blind watch looks like a calm
+    /// How long the connection may be down before the health channels are told the watch is blind. Short drops heal by themselves. Silence of a blind watch looks like a calm
     /// market, which is the one thing it must never be taken for.
     /// </summary>
-    public TimeSpan BlindAfter { get; init; } = TimeSpan.FromSeconds(15);
+    public TimeSpan BlindAfter { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// A drop of the connection takes down most symbols at once. Symbols that go blind (or come back) within this time of the first one are told as
